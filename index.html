@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BSHM B2023 | Elite 80</title>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-green: #1b4d3e;       
+            --forest-lime: #32CD32;    
+            --forest-dark: #0a2e24;    
+            --white: #FFFFFF;
+            --gold: #D4AF37;
+            --font-main: 'Press Start 2P', cursive;
+        }
+
+        body {
+            background-color: var(--bg-green);
+            color: var(--white);
+            font-family: var(--font-main);
+            margin: 0;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-start; 
+            padding-top: 6vh; 
+            overflow: hidden;
+            background: radial-gradient(circle, #246350 0%, #1b4d3e 100%);
+            position: relative;
+        }
+
+        /* --- RETRO SCANLINE OVERLAY --- */
+        body::before {
+            content: " ";
+            position: absolute;
+            top: 0; left: 0; bottom: 0; right: 0;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.1) 50%), 
+                        linear-gradient(90deg, rgba(255, 0, 0, 0.02), rgba(0, 255, 0, 0.01), rgba(0, 0, 255, 0.02));
+            z-index: 10;
+            background-size: 100% 4px, 3px 100%;
+            pointer-events: none;
+        }
+
+        /* --- FLOATING PIXELS --- */
+        .particles {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            z-index: -1;
+        }
+
+        .pixel {
+            position: absolute;
+            background: var(--forest-lime);
+            opacity: 0.15;
+            animation: floatUp 12s infinite linear;
+        }
+
+        @keyframes floatUp {
+            from { transform: translateY(110vh); }
+            to { transform: translateY(-10vh); }
+        }
+
+        /* --- MASSIVE 3D HEADER --- */
+        .header {
+            text-align: center;
+            margin-bottom: 5px;
+            z-index: 5;
+        }
+
+        .header h1 {
+            font-size: 4.8rem;
+            letter-spacing: 12px;
+            color: var(--white);
+            margin: 0;
+            line-height: 1.1;
+            text-shadow: 
+                0 2px 0 var(--forest-dark),
+                0 4px 0 var(--forest-dark),
+                0 6px 0 var(--forest-dark),
+                0 8px 0 var(--forest-dark),
+                0 10px 20px rgba(0,0,0,0.5),
+                4px 4px 0px var(--forest-lime);
+        }
+
+        #dynamic-sub {
+            font-size: 0.8rem;
+            color: var(--gold);
+            margin-top: 35px;
+            letter-spacing: 3px;
+            height: 24px;
+            text-shadow: 2px 2px 0px #000;
+        }
+
+        /* --- 80% SCALE MENU LIST --- */
+        .menu-list {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            width: 420px;
+            margin-top: 10px;
+            transform: scale(0.8); /* SCALED TO 80% */
+            transform-origin: top center;
+            z-index: 5;
+        }
+
+        .btn {
+            border: 3px solid var(--white);
+            padding: 18px 22px;
+            background: var(--forest-dark);
+            cursor: pointer;
+            transition: 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            text-align: left;
+            font-size: 0.75rem;
+            position: relative;
+            box-shadow: 6px 6px 0px rgba(0,0,0,0.4);
+        }
+
+        .btn:hover {
+            background: var(--forest-lime);
+            color: var(--forest-dark);
+            border-color: var(--gold);
+            transform: translate(-4px, -4px);
+            box-shadow: 10px 10px 0px var(--gold);
+            padding-left: 60px;
+        }
+
+        .btn:hover::before {
+            content: "★";
+            position: absolute;
+            left: 20px;
+            color: var(--gold);
+        }
+
+        .btn:active {
+            transform: scale(0.95);
+        }
+/* Ensure this is in EVERY file's <style> section */
+.shutter {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: #000;
+    z-index: 9999;
+    opacity: 0;
+    pointer-events: none;
+    transition: all 0.5s ease-in-out;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    transform: scale(0.8);
+}
+.shutter.active {
+    opacity: 1;
+    transform: scale(1.5);
+    pointer-events: all;
+}
+    </style>
+</head>
+<body>
+
+    <div class="particles" id="pBox"></div>
+
+    <div class="header">
+        <h1>BSHM<br>B2023</h1>
+        <div id="dynamic-sub">BATCH 2026-2027</div>
+    </div>
+
+   <div class="menu-list">
+    <div class="btn" onclick="navigateTo('Test single.html')" data-info="SELECT YOUR CHARACTER">SINGLE PLAYER (SINGLE)</div>
+    <div class="btn" onclick="navigateTo('test circle.html')" data-info="CHOOSE SQUADS">MULTIPLAYER (CIRCLE)</div>
+    <div class="btn" onclick="navigateTo('test campaign.html')" data-info="MISSION LOGS">CAMPAIGNS (EVENTS)</div>
+    <div class="btn" onclick="navigateTo('test campaign.html')" data-info="VISUAL DATABASE">ARCHIVE (GALLERY)</div>
+</div>
+<div id="shutter" class="shutter"></div>
+</div>
+    <script>
+        const pBox = document.getElementById('pBox');
+        for (let i = 0; i < 25; i++) {
+            const px = document.createElement('div');
+            px.className = 'pixel';
+            const size = Math.random() * 12 + 6 + 'px';
+            px.style.width = size; px.style.height = size;
+            px.style.left = Math.random() * 100 + 'vw';
+            px.style.animationDuration = Math.random() * 6 + 6 + 's';
+            pBox.appendChild(px);
+        }
+
+        const sub = document.getElementById('dynamic-sub');
+        const defaultText = "BATCH 2026-2027";
+        document.querySelectorAll('.btn').forEach(b => {
+            b.addEventListener('mouseenter', () => sub.innerText = `[ ${b.dataset.info} ]`);
+            b.addEventListener('mouseleave', () => sub.innerText = defaultText);
+        });
+       function navigateTo(url) {
+    const shutter = document.getElementById('shutter');
+    if (shutter) {
+        shutter.classList.add('active');
+        setTimeout(() => {
+            window.location.href = url;
+        }, 500);
+    } else {
+        window.location.href = url; // Fallback if shutter is missing
+    }
+}
+    </script>
+</body>
+</html>

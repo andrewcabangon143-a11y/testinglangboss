@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BSHM B2023 | Circle Gallery</title>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-green: #1b4d3e;        
+            --forest-lime: #32CD32;    
+            --forest-dark: #0a2e24;    
+            --white: #FFFFFF;
+            --gold: #D4AF37;
+            --glass-bg: rgba(10, 46, 36, 0.92); 
+            --font-main: 'Press Start 2P', cursive;
+        }
+
+        * { box-sizing: border-box; }
+        
+        body {
+            background-color: var(--bg-green);
+            color: var(--white);
+            font-family: var(--font-main);
+            margin: 0;
+            height: 100vh;
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* PIXEL BACKGROUND CANVAS */
+        #pixelCanvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+            background: radial-gradient(circle at center, #1b4d3e 0%, #0a2e24 100%);
+        }
+
+        /* CRT SCANLINES */
+        body::before {
+            content: " ";
+            position: fixed;
+            top: 0; left: 0; bottom: 0; right: 0;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.1) 50%), 
+                        linear-gradient(90deg, rgba(255, 0, 0, 0.02), rgba(0, 255, 0, 0.01), rgba(0, 0, 255, 0.02));
+            z-index: 500;
+            background-size: 100% 3px, 3px 100%;
+            pointer-events: none;
+        }
+
+        /* SHUTTER TRANSITION OVERLAY */
+        .shutter-overlay {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: var(--forest-dark);
+            z-index: 9999;
+            transform: translateY(100%);
+            transition: transform 0.4s cubic-bezier(0.7, 0, 0.3, 1);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            pointer-events: none;
+        }
+        .shutter-overlay.active {
+            transform: translateY(0%);
+            pointer-events: all;
+        }
+        .loading-text { font-size: 0.6rem; color: var(--forest-lime); animation: blink 0.5s infinite alternate; }
+        @keyframes blink { from { opacity: 0.2; } to { opacity: 1; } }
+
+        #multiplayer-wrapper {
+            width: 100%;
+            height: 100vh;
+            overflow-y: auto;
+            padding: 40px 0;
+            position: relative;
+            z-index: 10;
+        }
+
+        .content-container {
+            width: 90%;
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .header-nav {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 3px solid var(--gold);
+            padding-bottom: 20px;
+            margin-bottom: 40px;
+            background: rgba(27, 77, 62, 0.5);
+            backdrop-filter: blur(5px);
+        }
+
+        .exit-btn {
+            font-size: 0.6rem;
+            color: var(--white);
+            text-decoration: none;
+            border: 2px solid var(--white);
+            padding: 10px 15px;
+            transition: 0.2s;
+            cursor: pointer;
+        }
+        .exit-btn:hover { background: var(--white); color: var(--bg-green); }
+
+        .section-label {
+            color: var(--gold);
+            font-size: 0.7rem;
+            margin: 60px 0 20px 0;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            text-shadow: 2px 2px 0px #000;
+        }
+
+        .gallery-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 40px;
+            padding: 20px;
+        }
+
+        .gallery-item {
+            position: relative;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            border: 2px solid rgba(255,255,255,0.3);
+            background: var(--forest-dark);
+            aspect-ratio: 16 / 9;
+        }
+
+        .gallery-item img {
+            width: 100%; height: 100%; object-fit: cover;
+            filter: grayscale(0.8) contrast(1.2);
+            transition: 0.3s;
+        }
+
+        .gallery-item:hover {
+            transform: scale(1.05) translateY(-5px);
+            z-index: 100;
+            border-color: var(--forest-lime);
+            box-shadow: 0 10px 30px rgba(0,0,0,0.8), 0 0 20px var(--forest-lime);
+        }
+
+        .gallery-item:hover img { filter: grayscale(0) contrast(1); }
+
+        .gallery-label {
+            position: absolute; bottom: -25px; left: 0;
+            font-size: 0.45rem; color: var(--white); letter-spacing: 1px;
+        }
+
+        /* DOSSIER MODAL */
+        #dossier-page {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(10, 46, 36, 0.98);
+            display: none; 
+            flex-direction: column;
+            align-items: center;
+            overflow-y: auto; 
+            z-index: 1000;
+            padding: 80px 0;
+        }
+
+        #dossier-content-target { 
+            width: 90%; max-width: 850px; 
+            opacity: 0;
+            transform: translateY(30px);
+            transition: all 0.5s ease-out;
+        }
+        #dossier-content-target.revealed {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .dossier-hero {
+            width: 100%; aspect-ratio: 16/9;
+            border: 4px solid var(--white);
+            margin-bottom: 40px; background: #000;
+            box-shadow: 15px 15px 0px rgba(0,0,0,0.5);
+            background-size: cover !important;
+            background-position: center !important;
+        }
+
+        .dossier-data-box {
+            background: var(--glass-bg);
+            border: 2px solid var(--white);
+            padding: 40px; font-size: 0.65rem; line-height: 2.2;
+            position: relative;
+        }
+
+        .stamp-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-top: 30px;
+        }
+
+        /* PRESSABLE STAMPS */
+        .role-stamp {
+            border: 1px solid var(--forest-lime);
+            padding: 15px;
+            background: rgba(50, 205, 50, 0.05);
+            cursor: pointer;
+            transition: 0.2s;
+            position: relative;
+            overflow: hidden;
+        }
+        .role-stamp:hover {
+            background: rgba(50, 205, 50, 0.2);
+            border-color: var(--white);
+            transform: scale(1.02);
+        }
+        .role-stamp:active {
+            transform: scale(0.95);
+            background: var(--forest-lime);
+        }
+        .role-stamp:active * { color: #000 !important; }
+
+        .dossier-footer {
+            margin-top: 80px; padding-bottom: 100px;
+            text-align: center; border-top: 1px dashed var(--gold); padding-top: 50px;
+        }
+
+        .btn-close-dossier {
+            background: transparent; border: 3px solid var(--white);
+            color: var(--white); font-family: var(--font-main);
+            padding: 20px 40px; cursor: pointer; font-size: 0.7rem;
+            box-shadow: 6px 6px 0px var(--gold); transition: 0.2s;
+        }
+
+        .btn-close-dossier:hover {
+            background: var(--white); color: var(--bg-green);
+            box-shadow: 10px 10px 0px var(--gold); transform: translate(-3px, -3px);
+        }
+
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .home-arrow {
+    position: fixed;
+    top: 20px;
+    left: 20px;
+    font-size: 2.5rem;
+    color: var(--gold);
+    cursor: pointer;
+    z-index: 9999;
+    text-decoration: none;
+    line-height: 1;
+}
+.home-arrow:hover {
+    transform: scale(1.2);
+    filter: brightness(1.2);
+}
+/* Ensure this is in EVERY file's <style> section */
+.shutter {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: #000;
+    z-index: 9999;
+    opacity: 0;
+    pointer-events: none;
+    transition: all 0.5s ease-in-out;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    transform: scale(0.8);
+}
+.shutter.active {
+    opacity: 1;
+    transform: scale(1.5);
+    pointer-events: all;
+}
+    </style>
+</head>
+<body class="no-scrollbar">
+
+    <canvas id="pixelCanvas"></canvas>
+
+    <div id="shutter" class="shutter"></div>
+    <div id="multiplayer-wrapper" class="no-scrollbar">
+        <div class="content-container">
+            <div class="header-nav">
+                <div style="font-size: 0.7rem;">DATABASE_B2023 // MULTIPLAYER_HUB</div>
+                <div onclick="navigateTo('index.html')" class="exit-btn">EXIT_TO_MENU</div>
+            </div>
+
+            <div class="section-label">>> CIRCLE_OF_FRIENDS_GALLERY</div>
+            <div class="gallery-grid" id="circleGrid"></div>
+
+            <hr style="border: 0; border-top: 1px solid rgba(212, 175, 55, 0.2); margin: 80px 0;">
+
+            <div class="section-label">>> RESEARCH_INTEL_ARCHIVE</div>
+            <div class="gallery-grid" id="researchGrid"></div>
+        </div>
+    </div>
+
+    <div id="dossier-page" class="no-scrollbar">
+        <div id="dossier-content-target"></div>
+    </div>
+
+    <script>
+        const squadData = {
+            "COF_UNIT_1": {
+                name: "BACK BENCHERS",
+                img: "backbencher.jpg",
+                shout: "SEX!!!",
+                outfit: " Cropped Shirt and Baggy Pants",
+                location: "Dexter's House",
+                unhinged: "Making Leo eat dogfood",
+                lore: [
+                    "The Relationship: We all secretly hate each other.",
+                    "The Dogfood Incident: Never forget the time we made Leo eat dogfood.",
+                    "The Ride or Die: when we do ride we certainly almost died",
+                    "No Food Left Behind: As in!!! ",
+                    "The Future: Successful alcoholics."
+                ],
+                stamps: [
+                    { title: "THE SIREN", desc: "The Singer. Random vocal performances & karaoke endurance." },
+                    { title: "LIQUID COURAGE", desc: "The Alcoholics. Initiates drinking protocols on any occasion." },
+                    { title: "PARES ROYALTY", desc: "The Pares King. Roadside beef stew connoisseur." },
+                    { title: "GHOST RIDER", desc: "Riding in Tandem. High-risk transit, zero helmets." }
+                ]
+            }
+        };
+
+        // --- PIXEL BACKGROUND ---
+        const canvas = document.getElementById('pixelCanvas');
+        const ctx = canvas.getContext('2d');
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+        const characters = '01';
+        const fontSize = 14;
+        const columns = canvas.width / fontSize;
+        const drops = [];
+        for (let x = 0; x < columns; x++) { drops[x] = 1; }
+
+        function drawPixels() {
+            ctx.fillStyle = 'rgba(10, 46, 36, 0.15)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = '#32CD32';
+            ctx.font = fontSize + 'px monospace';
+            for (let i = 0; i < drops.length; i++) {
+                const text = characters.charAt(Math.floor(Math.random() * characters.length));
+                ctx.fillText(text, i * fontSize, drops[i] * fontSize);
+                if (drops[i] * fontSize > canvas.height && Math.random() > 0.975) { drops[i] = 0; }
+                drops[i]++;
+            }
+        }
+        setInterval(drawPixels, 40);
+
+        // --- GALLERY GENERATION ---
+        const cGrid = document.getElementById('circleGrid');
+        for(let i=1; i<=8; i++) {
+            const unitID = `COF_UNIT_${i}`;
+            const isBackBencher = (i === 1);
+            const imgSrc = isBackBencher ? "backbencher.jpg" : `https://via.placeholder.com/600x337/0a2e24/32CD32?text=GROUP_PREVIEW_${i}`;
+            const labelText = isBackBencher ? "FILE: BACK_BENCHERS.PNG" : `FILE: COF_SQD_0${i}.PNG`;
+
+            cGrid.innerHTML += `
+                <div class="gallery-item" onclick="selectionTransition('${unitID}', 'CIRCLE')">
+                    <img src="${imgSrc}" alt="Circle" onerror="this.src='https://via.placeholder.com/600x337/0a2e24/32CD32?text=IMAGE_NOT_FOUND'">
+                    <div class="gallery-label">${labelText}</div>
+                </div>`;
+        }
+
+        const rGrid = document.getElementById('researchGrid');
+        for(let i=1; i<=6; i++) {
+            rGrid.innerHTML += `
+                <div class="gallery-item" onclick="selectionTransition('RESEARCH_GRP_${i}', 'RESEARCH')">
+                    <img src="https://via.placeholder.com/600x337/0a2e24/D4AF37?text=RESEARCH_INTEL_${i}" alt="Research">
+                    <div class="gallery-label">FILE: RES_UNIT_0${i}.PNG</div>
+                </div>`;
+        }
+
+        // --- TRANSITIONS & DOSSIER ---
+        function selectionTransition(name, type) {
+            const shutter = document.getElementById('shutter');
+            shutter.classList.add('active');
+            setTimeout(() => {
+                openDossier(name, type);
+                shutter.classList.remove('active');
+            }, 500);
+        }
+
+        function stampEffect(roleName) {
+            console.log(`STAMP_VERIFIED: ${roleName}`);
+            // Optional: add a tiny screen shake or sound here
+        }
+
+        function openDossier(id, type) {
+            const page = document.getElementById('dossier-page');
+            const target = document.getElementById('dossier-content-target');
+            page.scrollTop = 0;
+            page.style.display = 'flex';
+
+            const data = squadData[id] || {
+                name: id, img: "", shout: "REDACTED", outfit: "REDACTED", 
+                location: "REDACTED", unhinged: "REDACTED", lore: ["[ ACCESS DENIED ]"], stamps: []
+            };
+
+            target.innerHTML = `
+                <div class="dossier-hero" style="background: url('${data.img}')"></div>
+                <h2 style="color:var(--gold); text-align:center; font-size:0.9rem; margin-bottom:40px;">// ARCHIVE_REPORT: ${data.name}</h2>
+                <div class="dossier-data-box">
+                    <div style="position:absolute; top:10px; right:20px; font-size:0.4rem; opacity:0.5;">ID: ${Math.random().toString(16).slice(2,8).toUpperCase()}</div>
+                    <span style="color:var(--forest-lime)">[ ACCESS GRANTED ]</span><br><br>
+                    
+                    <span style="color:var(--gold)">GROUP_SHOUT:</span> "${data.shout}"<br>
+                    <span style="color:var(--gold)">SIGNATURE_LOOK:</span> ${data.outfit}<br>
+                    <span style="color:var(--gold)">MAIN_TAMBAYAN:</span> ${data.location}<br>
+                    <span style="color:var(--gold)">UNHINGED_ACT:</span> ${data.unhinged}<br><br>
+                    
+                    <div style="border-top: 1px dashed var(--gold); padding-top:20px;">
+                        <span style="color:var(--gold)">THE_REAL_LORE:</span><br>
+                        ${data.lore.map(l => `- ${l}<br>`).join('')}
+                    </div>
+
+                    ${data.stamps.length > 0 ? `
+                    <div class="stamp-grid">
+                        ${data.stamps.map(s => `
+                            <div class="role-stamp" onclick="stampEffect('${s.title}')">
+                                <div style="color:var(--gold); font-size:0.5rem; margin-bottom:5px;">[STAMP: ${s.title}]</div>
+                                <div style="font-size:0.4rem; line-height:1.2; opacity:0.8;">${s.desc}</div>
+                            </div>
+                        `).join('')}
+                    </div>
+                    ` : ''}
+                </div>
+                <div class="dossier-footer">
+                    <button class="btn-close-dossier" onclick="closeDossier()">[ RETURN_TO_SELECTION ]</button>
+                </div>`;
+            
+            setTimeout(() => target.classList.add('revealed'), 50);
+        }
+
+        function closeDossier() {
+            const shutter = document.getElementById('shutter');
+            shutter.classList.add('active');
+            setTimeout(() => {
+                document.getElementById('dossier-page').style.display = 'none';
+                document.getElementById('dossier-content-target').classList.remove('revealed');
+                shutter.classList.remove('active');
+            }, 500);
+        }
+
+        function exitTransition(url) {
+            const shutter = document.getElementById('shutter');
+            shutter.innerHTML = '<div class="loading-text">ENCRYPTING_SESSION...</div>';
+            shutter.classList.add('active');
+            setTimeout(() => { window.location.href = url; }, 600);
+        }
+       function navigateTo(url) {
+    const shutter = document.getElementById('shutter');
+    
+    // Change the text inside the shutter for the exit effect
+    shutter.innerHTML = '<div style="color:#32CD32; font-family:monospace; font-size:12px;">ENCRYPTING_SESSION...</div>';
+    
+    // Trigger the animation
+    shutter.classList.add('active');
+    
+    // Wait for the black screen to cover, then change page
+    setTimeout(() => {
+        window.location.href = url;
+    }, 500);
+}
+    </script>
+</body>
+</html>

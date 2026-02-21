@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BSHM B2023 | Perfect Almanac Flush</title>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --bg-green: #1b4d3e;        
+            --forest-lime: #32CD32;    
+            --forest-dark: #0a2e24;    
+            --white: #FFFFFF;
+            --gold: #D4AF37;
+            --glass-bg: rgba(10, 46, 36, 0.95); 
+            --font-main: 'Press Start 2P', cursive;
+            --header-h: 220px;
+            --selection-yellow: #f1c40f; 
+        }
+
+        body {
+            background-color: var(--bg-green);
+            color: var(--white);
+            font-family: var(--font-main);
+            margin: 0;
+            height: 100vh;
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* DIGITAL RAIN CANVAS */
+        #pixelCanvas {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            z-index: -1;
+            background: radial-gradient(circle at center, #1b4d3e 0%, #0a2e24 100%);
+        }
+
+        /* Scanline CRT Effect */
+        body::before {
+            content: " ";
+            position: fixed;
+            top: 0; left: 0; bottom: 0; right: 0;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.1) 50%), 
+                        linear-gradient(90deg, rgba(255, 0, 0, 0.02), rgba(0, 255, 0, 0.01), rgba(0, 0, 255, 0.02));
+            z-index: 200;
+            background-size: 100% 3px, 3px 100%;
+            pointer-events: none;
+        }
+
+        /* SLIDING TRANSITIONS */
+        @keyframes slideInRight {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+
+        @keyframes slideOutLeft {
+            from { transform: translateX(0); opacity: 1; }
+            to { transform: translateX(-100%); opacity: 0; }
+        }
+
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        .particles { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; }
+        .pixel { position: absolute; background: var(--forest-lime); opacity: 0.2; animation: floatUp 12s infinite linear; }
+        @keyframes floatUp { from { transform: translateY(110vh); } to { transform: translateY(-10vh); } }
+
+        /* Selection Screen */
+        #selection-screen {
+            position: relative;
+            z-index: 10;
+            width: 95%;
+            max-width: 1100px;
+            margin: 0 auto;
+            height: 100vh;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            transition: transform 0.5s ease, opacity 0.5s ease;
+        }
+
+        .header-display {
+            display: flex;
+            width: 100%;
+            height: var(--header-h);
+            gap: 20px;
+            margin-bottom: 25px;
+            flex-shrink: 0;
+        }
+
+        .preview-pix-container {
+            width: var(--header-h);
+            height: var(--header-h);
+            border: 4px solid var(--white);
+            background: var(--forest-dark);
+            overflow: hidden;
+            box-shadow: 0 0 20px rgba(0,0,0,0.5);
+        }
+
+        #p-pix { width: 100%; height: 100%; object-fit: cover; }
+
+        .brief-info-box {
+            flex: 1;
+            background: var(--glass-bg);
+            border: 4px solid var(--white);
+            padding: 25px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            clip-path: polygon(0 0, 100% 0, 100% 85%, 96% 100%, 0 100%);
+        }
+
+        #p-info { font-size: 0.7rem; line-height: 1.8; }
+
+        .divider-nav {
+            width: 100%; height: 45px;
+            background: #000; margin-bottom: 20px;
+            border-bottom: 3px solid var(--gold);
+            display: flex; align-items: center; padding: 0 20px;
+            font-size: 0.6rem; color: var(--gold);
+        }
+
+        .grid-area { flex: 1; overflow-y: auto; padding: 10px; padding-bottom: 60px; }
+        .grid-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(115px, 1fr));
+            gap: 15px;
+        }
+
+        .grid-item {
+            aspect-ratio: 1/1;
+            background-color: #000;
+            border: 3px solid #333;
+            cursor: pointer;
+            transition: transform 0.1s ease-out;
+            background-size: cover;
+            background-position: top center;
+            background-repeat: no-repeat;
+            position: relative;
+            box-sizing: border-box;
+        }
+
+        .grid-item:hover { 
+            transform: scale(1.1); 
+            z-index: 50; 
+            border: 4px solid var(--forest-lime);
+            box-shadow: inset 0 0 15px var(--forest-lime), 0 0 0 2px white;
+        }
+
+        /* Dossier Page */
+        #info-page {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: var(--bg-green);
+            display: none; 
+            flex-direction: column;
+            align-items: center;
+            overflow-y: auto; 
+            z-index: 100;
+            padding-top: 80px; /* More space for the fixed arrow */
+        }
+
+        .page-active {
+            display: flex !important;
+            animation: slideInRight 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        /* GLOBAL HOME/BACK ARROW */
+        .home-arrow {
+            position: fixed;
+            top: 25px;
+            left: 25px;
+            font-size: 2.5rem;
+            color: var(--gold);
+            cursor: pointer;
+            z-index: 10000; 
+            text-decoration: none;
+            line-height: 1;
+            transition: 0.3s;
+        }
+        .home-arrow:hover {
+            transform: scale(1.2);
+            text-shadow: 0 0 10px var(--forest-lime);
+        }
+
+        .dossier-content { width: 90%; max-width: 850px; display: flex; flex-direction: column; align-items: center; padding-bottom: 100px; }
+
+        .large-pix {
+            width: 240px; height: 280px;
+            border: 5px solid var(--white);
+            background: var(--forest-dark);
+            margin-bottom: 50px;
+            background-size: cover;
+            background-position: top center;
+        }
+
+        .intel-report {
+            width: 100%; background: var(--glass-bg);
+            border: 4px solid var(--white); padding: 50px;
+            box-sizing: border-box; font-size: 0.75rem; line-height: 2.2;
+        }
+
+        .data-node { transition: 0.2s; cursor: crosshair; padding: 2px 5px; border-radius: 2px; }
+        .data-node:hover { background: var(--selection-yellow) !important; color: #000 !important; }
+
+        .sec-header { color: var(--gold); border-bottom: 2px solid var(--gold); padding-bottom: 10px; margin: 45px 0 25px 0; }
+        .chart-box { width: 100%; max-width: 450px; margin: 0 auto; background: rgba(0,0,0,0.4); padding: 20px; border: 1px solid var(--gold); }
+
+        .stamp-vault {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+            gap: 15px;
+            margin-top: 15px;
+        }
+        
+        .stamp {
+            background: rgba(0,0,0,0.5); 
+            cursor: pointer; 
+            border: 2px solid var(--gold); 
+            padding: 15px 10px; 
+            color: #fff; 
+            font-family: inherit; 
+            font-size: 0.55rem;
+            transition: 0.2s;
+            text-transform: uppercase;
+            text-align: center;
+        }
+        .stamp:hover { background: var(--selection-yellow); color: #000; border-color: #fff; transform: translateY(-3px); }
+
+        #stamp-modal {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.9); display: none; justify-content: center;
+            align-items: center; z-index: 1000;
+        }
+        .modal-box {
+            width: 90%; max-width: 450px; background: var(--forest-dark);
+            border: 4px solid var(--gold); padding: 40px; text-align: center;
+            box-shadow: 0 0 30px rgba(0,0,0,1); position: relative;
+        }
+
+        .quote-box {
+            margin-top: 40px; background: rgba(212, 175, 55, 0.1);
+            padding: 30px; border: 1px dashed var(--gold); text-align: center; color: var(--gold);
+        }
+
+        .footer-nav { 
+            margin-top: 50px; padding: 20px 40px; 
+            border: 3px solid var(--white); background: var(--forest-dark); 
+            color: var(--white); cursor: pointer; font-family: var(--font-main);
+            transition: 0.2s;
+        }
+        .footer-nav:hover { background: var(--selection-yellow); color: #000; border-color: #000; }
+
+        .shutter {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: #000;
+            z-index: 9999;
+            opacity: 0;
+            pointer-events: none;
+            transition: all 0.5s ease-in-out;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            transform: scale(0.8);
+        }
+        .shutter.active { opacity: 1; transform: scale(1.5); pointer-events: all; }
+    </style>
+</head>
+<body class="no-scrollbar">
+
+    <canvas id="pixelCanvas"></canvas>
+    <div class="particles" id="particleBox"></div>
+
+    <div class="home-arrow" id="mainArrow" onclick="handleBackAction()">⇦</div>
+
+    <div id="selection-screen">
+        <div class="header-display">
+            <div class="preview-pix-container">
+                <img id="p-pix" src="" onerror="this.src='https://via.placeholder.com/200?text=SCANNING...'">
+            </div>
+            <div class="brief-info-box">
+                <div id="p-info">
+                    >> STANDBY...<br>
+                    >> AWAITING SELECTION...<br>
+                    <span style="color: var(--gold)">[HOVER OVER UNIT TO SCAN]</span>
+                </div>
+            </div>
+        </div>
+        <div class="divider-nav">DATABASE_B2023 // ACTIVE_PERSONNEL_ROSTER</div>
+        <div class="grid-area no-scrollbar">
+            <div class="grid-container" id="unitGrid"></div>
+        </div>
+    </div>
+
+    <div id="info-page" class="no-scrollbar">
+        <div class="dossier-content" id="dossier-target">
+            <div class="large-pix" id="d-pix"></div>
+            <div class="intel-report"></div>
+        </div>
+    </div>
+
+    <div id="stamp-modal" onclick="closeModal()">
+        <div class="modal-box" onclick="event.stopPropagation()">
+            <div class="modal-title" id="m-title">CERTIFICATION_DEBRIEF</div>
+            <div class="modal-desc" id="m-desc">Scanning data...</div>
+            <button class="stamp" style="width:100%;" onclick="closeModal()">CLOSE_DEBRIEF</button>
+        </div>
+    </div>
+
+    <div id="shutter" class="shutter"></div>
+
+    <script>
+        // Matrix Engine remains same...
+        const canvas = document.getElementById('pixelCanvas');
+        const ctx = canvas.getContext('2d');
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+        const chars = '01';
+        const fontSize = 14;
+        const columns = canvas.width / fontSize;
+        const drops = [];
+        for (let x = 0; x < columns; x++) drops[x] = 1;
+        function drawMatrix() {
+            ctx.fillStyle = 'rgba(27, 77, 62, 0.15)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = '#32CD32';
+            ctx.font = fontSize + 'px monospace';
+            for (let i = 0; i < drops.length; i++) {
+                const text = chars.charAt(Math.floor(Math.random() * chars.length));
+                ctx.fillText(text, i * fontSize, drops[i] * fontSize);
+                if (drops[i] * fontSize > canvas.height && Math.random() > 0.975) drops[i] = 0;
+                drops[i]++;
+            }
+        }
+        setInterval(drawMatrix, 40);
+
+        // DATA HANDLER
+        const studentDatabase = {
+            1: {
+                name: "Andrew Cabangon",
+                alias: "DREW",
+                img: "https://scontent.fmnl37-1.fna.fbcdn.net/v/t39.30808-6/479389734_1662871784308821_8146652887392878297_n.jpg?_nc_cat=106&ccb=1-7&_nc_sid=a5f93a&_nc_eui2=AeHvQPo3q9JwEJ5YRsgn7Fhgj3_d5hkf6iSPf93mGR_qJNn4Yp-IHQ9EHS0xXKXtBNhekhWSFbTzyc3FJ25opnRf&_nc_ohc=ytHAg6WGZYQQ7kNvwHQx_8X&_nc_oc=AdlbOML2zYRlRtK-mgVsFuZgIHHQ6NfjzmxGp9vUfXAPYD7Cao3ra3WSDA6q46BkZpBZvKPbMAEVKKG5Qn3Vd8v2&_nc_zt=23&_nc_ht=scontent.fmnl37-1.fna&_nc_gid=1Yi4B3EBA9iwYZHQElHQ1w&oh=00_AfuppuUXYGG-qbfoyXrmeaoibmlsTuomCIscCoTCbFmvFA&oe=699177AE",
+                born: "JANUARY 17, 2005",
+                fb: "facebook.com/andrew.cabangon.31",
+                ig: "instagram.com/drw.mp3",
+                psych: "Persistent attachment to academic milestones.",
+                directive: "Be happy in what you do and always trust God.",
+                stats: [85, 95, 98, 80, 90], 
+                inventory: ["STING_ENERGY", "VARSITY_JACKET", "CHAT GPT"],
+                history: "Inception: Peer friendly. Survived multiple revision cycles.",
+                quote: "Gawa ka nga ambagan",
+                stamps: [{label: "VETERAN", desc: "Long-term survivor."}, {label: "AI_WHISPERER", desc: "Advanced Synthesizer."}]
+            }
+        };
+
+        // NEW LOGIC: Handle back arrow based on page state
+        let isDossierOpen = false;
+
+        function handleBackAction() {
+            if (isDossierOpen) {
+                closeDossier();
+            } else {
+                navigateTo('index.html');
+            }
+        }
+
+        const grid = document.getElementById('unitGrid');
+        for(let i=1; i<=40; i++) {
+            const item = document.createElement('div');
+            item.className = 'grid-item';
+            if(studentDatabase[i]) item.style.backgroundImage = `url('${studentDatabase[i].img}')`;
+            item.onmouseover = () => {
+                const h = studentDatabase[i];
+                if(h) {
+                    document.getElementById('p-pix').src = h.img;
+                    document.getElementById('p-info').innerHTML = `>> SCANNING: ${h.name}<br>>> ALIAS: <span style="color:var(--gold)">${h.alias}</span><br>>> STATUS: <span style="color:var(--forest-lime)">ONLINE</span>`;
+                }
+            };
+            item.onclick = () => openDossier(i);
+            grid.appendChild(item);
+        }
+
+        let myChart;
+        function openDossier(id) {
+            isDossierOpen = true; // Set state
+            const data = studentDatabase[id] || studentDatabase[1];
+            const selection = document.getElementById('selection-screen');
+            const infoPage = document.getElementById('info-page');
+
+            selection.style.transform = 'translateX(-100%)';
+            selection.style.opacity = '0';
+
+            setTimeout(() => {
+                selection.style.display = 'none';
+                infoPage.classList.add('page-active');
+                
+                document.querySelector('.intel-report').innerHTML = `
+                    <h1 style="color: var(--gold); margin-bottom: 20px; font-size: 1rem;">// INTEL: ${data.name}</h1>
+                    <div style="font-size: 0.65rem; line-height: 1.8; margin-bottom: 20px;">
+                        > ALIAS: <span class="data-node">${data.alias}</span><br>
+                        > BORN: <span class="data-node">${data.born}</span><br>
+                        > PSYCH: <span class="data-node">${data.psych}</span>
+                    </div>
+                    <div class="sec-header">// PERFORMANCE METRICS</div>
+                    <div class="chart-box"><canvas id="skillChart"></canvas></div>
+                    <div class="quote-box">"${data.quote}"</div>
+                    <button class="footer-nav" onclick="closeDossier()">RETURN TO ROSTER</button>
+                `;
+                document.getElementById('d-pix').style.backgroundImage = `url('${data.img}')`;
+                initChart(data.stats);
+            }, 300);
+        }
+
+        function closeDossier() {
+            isDossierOpen = false; // Reset state
+            const selection = document.getElementById('selection-screen');
+            const infoPage = document.getElementById('info-page');
+            infoPage.style.animation = 'slideOutLeft 0.5s forwards';
+            setTimeout(() => {
+                infoPage.classList.remove('page-active');
+                infoPage.style.display = 'none';
+                selection.style.display = 'flex';
+                selection.style.transform = 'translateX(0)';
+                setTimeout(() => { selection.style.opacity = '1'; }, 10);
+            }, 500);
+        }
+
+        function navigateTo(url) {
+            const shutter = document.getElementById('shutter');
+            shutter.classList.add('active');
+            setTimeout(() => { window.location.href = url; }, 500);
+        }
+
+        function initChart(statData) {
+            const ctxChart = document.getElementById('skillChart').getContext('2d');
+            if(myChart) myChart.destroy();
+            myChart = new Chart(ctxChart, {
+                type: 'radar',
+                data: {
+                    labels: ['Endurance', 'Social', 'Procrastination', 'Inconsistency', 'Intelligence'],
+                    datasets: [{
+                        data: statData,
+                        backgroundColor: 'rgba(241, 196, 15, 0.2)',
+                        borderColor: '#f1c40f',
+                        borderWidth: 3
+                    }]
+                },
+                options: {
+                    scales: { r: { grid: { color: 'rgba(255,255,255,0.2)' }, ticks: { display: false }, pointLabels: { color: '#fff', font: { family: "'Press Start 2P'", size: 8 } } } },
+                    plugins: { legend: { display: false } }
+                }
+            });
+        }
+
+        function closeModal() { document.getElementById('stamp-modal').style.display = 'none'; }
+    </script>
+</body>
+</html>

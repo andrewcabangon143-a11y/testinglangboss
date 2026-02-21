@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BSHM B2023 | Digital Archive</title>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-green: #1b4d3e; --forest-lime: #32CD32; --gold: #D4AF37;
+            --font-main: 'Press Start 2P', cursive;
+        }
+
+        * { box-sizing: border-box; }
+        body {
+            background-color: var(--bg-green); color: #fff;
+            font-family: var(--font-main); margin: 0; height: 100vh; overflow: hidden;
+            display: flex; flex-direction: column; align-items: center;
+            position: relative;
+        }
+
+        #pixelCanvas { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: -1; }
+
+        /* PARTICLE SYSTEM CSS */
+        .particle-container {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .float-particle {
+            position: absolute;
+            background: var(--forest-lime);
+            opacity: 0.3;
+            box-shadow: 0 0 8px var(--forest-lime);
+            animation: floatUp linear infinite;
+        }
+
+        @keyframes floatUp {
+            0% { transform: translateY(110vh) rotate(0deg); opacity: 0; }
+            20% { opacity: 0.4; }
+            80% { opacity: 0.4; }
+            100% { transform: translateY(-20vh) rotate(360deg); opacity: 0; }
+        }
+
+        /* HOME ARROW STYLING */
+        .home-arrow {
+            position: fixed;
+            top: 20px;
+            left: 20px;
+            font-size: 2.5rem;
+            color: var(--gold);
+            cursor: pointer;
+            z-index: 10001; /* Above everything including views */
+            text-decoration: none;
+            line-height: 1;
+            transition: 0.3s;
+        }
+        .home-arrow:hover {
+            transform: scale(1.2);
+            filter: brightness(1.2);
+        }
+
+        /* THE "DIVE" TRANSITION */
+        .shutter {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: #000; z-index: 9999; opacity: 0; pointer-events: none;
+            transition: all 0.5s ease-in-out; display: flex; justify-content: center; align-items: center;
+            transform: scale(0.8);
+        }
+        .shutter.active { opacity: 1; transform: scale(1.5); pointer-events: all; }
+
+        /* THE ENCLOSED TAB ARCHITECTURE */
+        .main-container {
+            width: 90%; max-width: 1200px; margin-top: 80px;
+            display: flex; flex-direction: column;
+            z-index: 10; 
+        }
+
+        .header-tab {
+            align-self: flex-start; background: rgba(0, 0, 0, 0.9);
+            border: 3px solid var(--gold); border-bottom: none;
+            padding: 15px 30px; color: var(--gold); font-size: 0.6rem;
+            display: flex; align-items: center; gap: 15px;
+            position: relative; z-index: 2;
+        }
+
+        .enclosure-box {
+            border: 3px solid var(--gold); background: rgba(0, 0, 0, 0.6);
+            padding: 40px; min-height: 70vh; position: relative;
+            box-shadow: 15px 15px 0px rgba(0,0,0,0.4);
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 30px; align-content: center;
+            backdrop-filter: blur(2px);
+        }
+
+        /* FOLDER DESIGN */
+        .folder-unit {
+            display: flex; flex-direction: column; align-items: center;
+            cursor: pointer; transition: 0.3s;
+        }
+        .folder-shape {
+            width: 90px; height: 65px; background: var(--gold);
+            position: relative; border-radius: 2px; margin-bottom: 12px;
+            box-shadow: 4px 4px 0px #000;
+        }
+        .folder-shape::before {
+            content: ""; position: absolute; top: -12px; left: 0;
+            width: 40px; height: 12px; background: var(--gold); border-radius: 2px 2px 0 0;
+        }
+        .folder-unit:hover { transform: translateY(-5px); }
+        .folder-unit:hover .folder-shape { background: var(--forest-lime); box-shadow: 0 0 15px var(--forest-lime); }
+        .folder-unit:hover .folder-shape::before { background: var(--forest-lime); }
+        .folder-name { font-size: 0.45rem; text-align: center; color: #fff; line-height: 1.5; }
+
+        /* VIEWS */
+        #directory-view, #achievement-view {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(10, 46, 36, 0.98); z-index: 1000; flex-direction: column; align-items: center; padding-top: 80px;
+        }
+        .win-ui {
+            width: 85%; max-width: 800px; background: #000; border: 3px solid #666;
+            box-shadow: 10px 10px 0px #000;
+        }
+        .win-bar { background: #333; padding: 12px; font-size: 0.5rem; border-bottom: 2px solid #666; }
+        .row { padding: 25px; border-bottom: 1px solid #222; cursor: pointer; display: flex; justify-content: space-between; font-size: 0.6rem; color: var(--forest-lime); }
+        .row:hover { background: var(--gold); color: #000; }
+
+        .scroll-area { overflow-y: auto; height: 100%; width: 100%; padding: 40px 0; }
+        .card { width: 90%; max-width: 650px; margin: 0 auto; background: #000; border: 4px solid var(--gold); padding: 30px; }
+        .event-pic { width: 100%; height: auto; border: 2px solid #333; margin-bottom: 20px; }
+        .list-style { border-left: 5px solid var(--forest-lime); padding-left: 20px; font-size: 0.55rem; line-height: 1.8; }
+
+        .btn-ui { background: #000; border: 2px solid var(--gold); color: var(--gold); padding: 15px 30px; cursor: pointer; font-family: inherit; margin-top: 25px; font-size: 0.5rem; }
+        .btn-ui:hover { background: var(--gold); color: #000; }
+    </style>
+</head>
+<body>
+
+<a class="home-arrow" onclick="navigateTo('index.html')">⬅</a>
+
+<canvas id="pixelCanvas"></canvas>
+<div class="particle-container" id="particleContainer"></div>
+
+<div id="shutter" class="shutter"></div>
+
+<div class="main-container">
+    <div class="header-tab">📂 C:\BSHM_B2023\CAMPAIGN_ARCHIVE</div>
+    <div class="enclosure-box" id="folderGrid"></div>
+</div>
+
+<div id="directory-view">
+    <div class="win-ui">
+        <div class="win-bar">EXPLORER.SYS</div>
+        <div id="fileList"></div>
+    </div>
+    <button class="btn-ui" onclick="actionDive('exit-dir')">[ RETURN_TO_ARCHIVE ]</button>
+</div>
+
+<div id="achievement-view">
+    <div class="scroll-area">
+        <div class="card" id="cardContainer"></div>
+        <center><button class="btn-ui" onclick="actionDive('exit-card')">[ CLOSE_FILE ]</button></center>
+    </div>
+</div>
+
+<script>
+    // PARTICLE GENERATOR
+    function createParticles() {
+        const container = document.getElementById('particleContainer');
+        const particleCount = 40; 
+        for (let i = 0; i < particleCount; i++) {
+            const particle = document.createElement('div');
+            particle.className = 'float-particle';
+            const size = Math.random() * 8 + 4;
+            particle.style.width = `${size}px`;
+            particle.style.height = `${size}px`;
+            particle.style.left = `${Math.random() * 100}vw`;
+            const duration = Math.random() * 10 + 5;
+            const delay = Math.random() * 10;
+            particle.style.animationDuration = `${duration}s`;
+            particle.style.animationDelay = `-${delay}s`;
+            container.appendChild(particle);
+        }
+    }
+    createParticles();
+
+    // ARCHIVE DATA
+    const archiveData = {
+        1: [{ id: "ronaldo", name: "HUMAN_WONDER.log", img: "1stsem.jpg", title: "Human Wonder: Cristiano Ronaldo", info: ["Our First Try "] }],
+        2: [{ id: "pista", name: "PISTA_SA_NAYON.log", img: "2ndsem.jpg", title: "Pista sa Nayon: Philippine Regional Cuisine", info: ["Pinoy Festival"] }],
+        3: [{ id: "pageant", name: "CHTM_SPORTS_FEST.log", img: "3rdsem.jpg", title: "CHTM Pageant & Sports Festival", info: ["The Powerhouse"] }],
+        4: [
+            { id: "darts", name: "DART_COMP.log", img: "darts.jpg", title: "PE 3 Inter-Class Dart Competition", info: ["2nd Place - Mixed Double", "2nd Place - Women's Trio"] },
+            { id: "pajama", name: "PAJAMA_PARTY.log", img: "bar4thsem.jpg", title: "Bar and Beverage Pajama Party", info: ["Got fun and drunk"] }
+        ],
+        5: [{ id: "nutri", name: "NUTRI_CHEF.log", img: "nutrichef.jpg", title: "CHTM Nutri-Chef Cook-Off 2025", info: ["1st Runner-Up", "July 30, 2025"] }]
+    };
+
+    const grid = document.getElementById('folderGrid');
+    for(let i=1; i<=8; i++) {
+        grid.innerHTML += `
+            <div class="folder-unit" onclick="actionDive('enter-dir', ${i})">
+                <div class="folder-shape"></div>
+                <div class="folder-name">SEM_0${i}<br>DATA</div>
+            </div>`;
+    }
+
+    function actionDive(mode, val) {
+        const shutter = document.getElementById('shutter');
+        shutter.classList.add('active');
+        
+        setTimeout(() => {
+            if(mode === 'enter-dir') {
+                document.querySelector('.main-container').style.display = 'none';
+                document.getElementById('directory-view').style.display = 'flex';
+                showFiles(val);
+            } else if (mode === 'enter-file') {
+                document.getElementById('directory-view').style.display = 'none';
+                document.getElementById('achievement-view').style.display = 'block';
+                showCard(val.sem, val.id);
+            } else if (mode === 'exit-dir') {
+                document.getElementById('directory-view').style.display = 'none';
+                document.querySelector('.main-container').style.display = 'flex';
+            } else if (mode === 'exit-card') {
+                document.getElementById('achievement-view').style.display = 'none';
+                document.getElementById('directory-view').style.display = 'flex';
+            }
+            shutter.classList.remove('active');
+        }, 500);
+    }
+
+    function showFiles(sem) {
+        const list = document.getElementById('fileList');
+        list.innerHTML = '';
+        if(archiveData[sem]) {
+            archiveData[sem].forEach(f => {
+                list.innerHTML += `<div class="row" onclick="actionDive('enter-file', {sem:${sem}, id:'${f.id}'})"><span>📄 ${f.name}</span><span>[ OPEN ]</span></div>`;
+            });
+        } else { list.innerHTML = '<div style="padding:40px; color:#444; text-align:center;">[ NO DATA ]</div>'; }
+    }
+
+    function showCard(sem, id) {
+        const f = archiveData[sem].find(x => x.id === id);
+        document.getElementById('cardContainer').innerHTML = `
+            <img src="${f.img}" class="event-pic" onerror="this.src='https://via.placeholder.com/600x400?text=IMAGE_NOT_FOUND'">
+            <div style="color:var(--gold); margin-bottom:20px; font-size:0.6rem;">// ${f.title}</div>
+            <div class="list-style"><ul>${f.info.map(i => `<li>★ ${i}</li>`).join('')}</ul></div>`;
+    }
+
+    // HOME NAVIGATION FUNCTION
+    function navigateTo(url) {
+        const shutter = document.getElementById('shutter');
+        shutter.classList.add('active');
+        setTimeout(() => {
+            window.location.href = url;
+        }, 500);
+    }
+</script>
+</body>
+</html>
